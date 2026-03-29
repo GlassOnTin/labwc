@@ -71,7 +71,7 @@ xml2 = dependency('libxml-2.0')
 glib = dependency('glib-2.0')
 cairo = dependency('cairo')
 pangocairo = dependency('pangocairo')
-input = dependency('libinput', version: '>=1.14')
+input = dependency('libinput', version: '>=1.14', required: host_machine.system() != 'android')
 pixman = dependency('pixman-1')
 math = cc.find_library('m')
 png = dependency('libpng')
@@ -198,14 +198,25 @@ if dep_cmocka.found()
   subdir('t')
 endif
 
-executable(
-  meson.project_name(),
-  labwc_sources,
-  include_directories: [labwc_inc],
-  dependencies: labwc_deps,
-  install: true,
-  link_args: link_args,
-)
+if host_machine.system() == 'android'
+  static_library(
+    meson.project_name(),
+    labwc_sources,
+    include_directories: [labwc_inc],
+    dependencies: labwc_deps,
+    install: true,
+    pic: true,
+  )
+else
+  executable(
+    meson.project_name(),
+    labwc_sources,
+    include_directories: [labwc_inc],
+    dependencies: labwc_deps,
+    install: true,
+    link_args: link_args,
+  )
+endif
 
 install_data('data/labwc.desktop', install_dir: get_option('datadir') / 'wayland-sessions')
 

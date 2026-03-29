@@ -17,6 +17,20 @@
 
 static int anonymous_shm_open(void)
 {
+#ifdef __ANDROID__
+	#include <stdlib.h>
+	#include <sys/syscall.h>
+	#include <linux/memfd.h>
+	int fd = syscall(SYS_memfd_create, "labnag", MFD_CLOEXEC);
+	if (fd >= 0) return fd;
+	char path[256];
+	const char *tmp = getenv("TMPDIR");
+	if (!tmp) tmp = "/tmp";
+	snprintf(path, sizeof(path), "%s/labnag-XXXXXX", tmp);
+	fd = mkstemp(path);
+	if (fd >= 0) unlink(path);
+	return fd;
+#else
 	int retries = 100;
 
 	do {
@@ -37,6 +51,7 @@ static int anonymous_shm_open(void)
 
 		--retries;
 	} while (retries > 0 && errno == EEXIST);
+#endif
 
 	return -1;
 }

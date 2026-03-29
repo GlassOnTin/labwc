@@ -1626,6 +1626,13 @@ view_set_ssd_mode(struct view *view, enum lab_ssd_mode mode)
 {
 	assert(view);
 
+	/* On Android, theme is zeroed (no SSD resources loaded).
+	 * Force all views to CSD to avoid dereferencing theme pointers. */
+	if (!rc.theme || !rc.theme->titlebar_height) {
+		view->ssd_mode = LAB_SSD_MODE_NONE;
+		return;
+	}
+
 	if (view->shaded || view->fullscreen
 			|| mode == view->ssd_mode) {
 		return;
