@@ -41,6 +41,12 @@ handle_mode(struct wl_listener *listener, void *data)
 	enum wlr_server_decoration_manager_mode client_mode =
 		kde_deco->wlr_kde_decoration->mode;
 
+#ifdef __ANDROID__
+	/* On Android, always force CSD — SSD title bars waste
+	 * precious screen space on mobile viewports. */
+	(void)client_mode;
+	kde_deco->view->ssd_preference = LAB_SSD_PREF_CLIENT;
+#else
 	switch (client_mode) {
 	case WLR_SERVER_DECORATION_MANAGER_MODE_SERVER:
 		kde_deco->view->ssd_preference = LAB_SSD_PREF_SERVER;
@@ -53,6 +59,7 @@ handle_mode(struct wl_listener *listener, void *data)
 		wlr_log(WLR_ERROR, "Unspecified kde decoration variant "
 			"requested: %u", client_mode);
 	}
+#endif
 
 	if (kde_deco->view->ssd_preference == LAB_SSD_PREF_SERVER) {
 		view_set_ssd_mode(kde_deco->view, LAB_SSD_MODE_FULL);

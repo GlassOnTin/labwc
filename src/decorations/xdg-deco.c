@@ -48,6 +48,13 @@ xdg_deco_request_mode(struct wl_listener *listener, void *data)
 	enum wlr_xdg_toplevel_decoration_v1_mode client_mode =
 		xdg_deco->wlr_xdg_decoration->requested_mode;
 
+#ifdef __ANDROID__
+	/* On Android, always force CSD — SSD title bars waste
+	 * precious screen space on mobile viewports. */
+	(void)client_mode;
+	xdg_deco->view->ssd_preference = LAB_SSD_PREF_CLIENT;
+	client_mode = WLR_XDG_TOPLEVEL_DECORATION_V1_MODE_CLIENT_SIDE;
+#else
 	switch (client_mode) {
 	case WLR_XDG_TOPLEVEL_DECORATION_V1_MODE_SERVER_SIDE:
 		xdg_deco->view->ssd_preference = LAB_SSD_PREF_SERVER;
@@ -65,6 +72,7 @@ xdg_deco_request_mode(struct wl_listener *listener, void *data)
 		wlr_log(WLR_ERROR, "Unspecified xdg decoration variant "
 			"requested: %u", client_mode);
 	}
+#endif
 
 	/*
 	 * We may get multiple request_mode calls in an uninitialized state.
