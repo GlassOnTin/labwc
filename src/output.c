@@ -11,6 +11,7 @@
 #include <assert.h>
 #include <strings.h>
 #include <wlr/backend/drm.h>
+#include <wlr/backend/headless.h>
 #include <wlr/backend/wayland.h>
 #include <wlr/config.h>
 #include <wlr/types/wlr_cursor.h>
@@ -761,6 +762,26 @@ verify_output_config_v1(const struct wlr_output_configuration_v1 *config)
 	wl_list_for_each(head, &config->heads, link) {
 		if (!head->state.enabled) {
 			continue;
+		}
+
+		/*
+		 * Reject any external configuration of the headless backend
+		 * used by Haven's labwc-native compositor. Output state there
+		 * is dictated by the Android Compose Surface that consumes
+		 * the AHardwareBuffer stream — a Wayland client driving mode
+		 * / scale / transform via `zwlr_output_manager_v1` (e.g.
+		 * `wlr-randr --custom-mode 1280x720@60`) desynchronises the
+		 * compositor's swapchain from the Surface and crashes the app
+		 * during buffer reallocation. Resize is handled internally
+		 * via the `nativeResize` / `nativeSetZoom` JNI entry points,
+		 * which reconfigure ANativeWindow and the compositor mode
+		 * together. Querying state (`wlr-randr` no args) still works:
+		 * it doesn't trigger the apply path.
+		 */
+		if (wlr_output_is_headless(head->state.output)) {
+			err_msg = "Headless output state is host-driven on Android; "
+				"use the Compose surface size or pinch-to-zoom instead";
+			goto custom_mode_failed;
 		}
 
 		/* Handle custom modes */
