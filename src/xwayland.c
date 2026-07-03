@@ -789,6 +789,26 @@ set_surface(struct view *view, struct wlr_surface *surface)
 }
 
 static void
+handle_content_tree_destroy(struct wl_listener *listener, void *data)
+{
+	struct xwayland_view *xwayland_view =
+		wl_container_of(listener, xwayland_view, content_tree_destroy);
+	/*
+	 * content_tree is a wlr_scene_subsurface_tree bound to the surface, so
+	 * wlroots auto-destroys it when the surface is destroyed (e.g. during
+	 * compositor teardown: server_finish -> xwayland_server_finish ->
+	 * wlr_xwayland_destroy -> wl_client_destroy). The still-connected
+	 * mappable.unmap listener then ran handle_unmap, whose
+	 * `if (view->content_tree)` guard passed on the now-freed pointer and
+	 * called wlr_scene_node_destroy on it -> use-after-free crash in
+	 * wl_list_remove. Clearing the pointer the instant the node dies keeps
+	 * that guard honest. (GlassHaven/Haven#329-adjacent.)
+	 */
+	xwayland_view->base.content_tree = NULL;
+	wl_list_remove(&xwayland_view->content_tree_destroy.link);
+}
+
+static void
 handle_map(struct wl_listener *listener, void *data)
 {
 	struct view *view = wl_container_of(listener, view, mappable.map);
@@ -805,6 +825,10 @@ handle_map(struct wl_listener *listener, void *data)
 		view->content_tree = wlr_scene_subsurface_tree_create(
 			view->scene_tree, view->surface);
 		die_if_null(view->content_tree);
+		xwayland_view->content_tree_destroy.notify =
+			handle_content_tree_destroy;
+		wl_signal_add(&view->content_tree->node.events.destroy,
+			&xwayland_view->content_tree_destroy);
 	}
 
 	wlr_scene_node_set_enabled(&view->content_tree->node, !view->shaded);

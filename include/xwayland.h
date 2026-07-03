@@ -55,6 +55,14 @@ struct xwayland_view {
 	struct wl_listener set_window_type;
 	struct wl_listener focus_in;
 
+	/*
+	 * Fires when view->content_tree's scene node is destroyed by ANY path
+	 * (manual destroy at unmap, or wlroots auto-destroying the surface-bound
+	 * wlr_scene_subsurface_tree when the surface goes away during teardown).
+	 * Clears view->content_tree so handle_unmap can't act on a freed node.
+	 */
+	struct wl_listener content_tree_destroy;
+
 	/* Not (yet) implemented */
 /*	struct wl_listener set_role; */
 /*	struct wl_listener set_hints; */
